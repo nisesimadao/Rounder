@@ -6,10 +6,12 @@ final class MissionControlMonitor {
     private var timer: Timer?
     private var hostPIDs: Set<pid_t> = []
     private var hostObserver: NSObjectProtocol?
+    private var onTick: (() -> Void)?
     private var onChange: ((Set<CGDirectDisplayID>) -> Void)?
     private(set) var activeDisplayIDs: Set<CGDirectDisplayID> = []
 
-    func start(onChange: @escaping (Set<CGDirectDisplayID>) -> Void) {
+    func start(onTick: (() -> Void)? = nil, onChange: @escaping (Set<CGDirectDisplayID>) -> Void) {
+        self.onTick = onTick
         self.onChange = onChange
         if timer == nil {
             refreshHostPIDs()
@@ -35,6 +37,7 @@ final class MissionControlMonitor {
         hostObserver = nil
         activeDisplayIDs = []
         onChange = nil
+        onTick = nil
     }
 
     private func refreshHostPIDs() {
@@ -44,6 +47,7 @@ final class MissionControlMonitor {
     }
 
     private func refresh() {
+        onTick?()
         guard let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]],
               let primary = NSScreen.screens.first else { return }
         let screens = Dictionary(uniqueKeysWithValues: NSScreen.screens.compactMap { screen in

@@ -70,7 +70,7 @@ final class FullscreenMenuCorners {
         return result
     }
 
-    func observe(_ snapshot: [[String: Any]], screens: [NSScreen] = NSScreen.screens) {
+    func observe(_ snapshot: [[String: Any]], screens: [NSScreen] = NSScreen.screens, spaceOwnedDisplays: Set<CGDirectDisplayID> = []) {
         guard let configuration, let primary = screens.first else { return }
         let quartzFrames = Dictionary(uniqueKeysWithValues: screens.compactMap { screen in
             screen.displayID.map { ($0, CGRect(x: screen.frame.minX, y: primary.frame.maxY - screen.frame.maxY,
@@ -79,6 +79,12 @@ final class FullscreenMenuCorners {
         let insets = Self.visibleInsets(windows: snapshot, screens: quartzFrames)
         for screen in screens {
             guard let id = screen.displayID, configuration.displayIDs.contains(id) else { continue }
+            // A successfully attached Space-owned pair replaces this global
+            // fallback. Keeping both would leave a stationary pair mid-swipe.
+            if spaceOwnedDisplays.contains(id) {
+                for window in windows[id] ?? [] { window.alphaValue = 0 }
+                continue
+            }
             let inset = fullscreen.contains(id) && !missionControl.contains(id) ? (insets[id] ?? 0) : 0
             guard inset > 0 else {
                 for window in windows[id] ?? [] { window.alphaValue = 0 }

@@ -12,7 +12,7 @@
 import Cocoa
 import CoreGraphics
 
-enum ScreenCorner: CaseIterable {
+enum ScreenCorner: CaseIterable, Hashable {
     case topLeft
     case topRight
     case bottomLeft

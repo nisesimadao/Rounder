@@ -13,6 +13,8 @@ xcrun --sdk macosx swiftc -sdk "$sdk_path" -target "$(uname -m)-apple-macosx14.6
   Rounder/FullscreenMenuTracking.swift \
   Rounder/OverlayAttachmentRestoration.swift \
   Rounder/FullscreenMenuCorners.swift \
+  Rounder/FullscreenSpaceCornerPlan.swift \
+  Rounder/DisplaySpaceState.swift \
   Rounder/DesktopTopCorners.swift \
   Rounder/DesktopSpaceMembership.swift \
   Rounder/NSScreen+DisplayInfo.swift \

@@ -25,6 +25,7 @@ extension AppDelegate {
             RounderAppConstants.cornerRadiusMax
         )
 
+        fullscreenSpaceCorners.updateGeometry(radius: CGFloat(clampedRadius), style: cutoutStyle)
         desktopTopCorners.updateGeometry(radius: CGFloat(clampedRadius), style: cutoutStyle)
         fullscreenMenuCorners.updateGeometry(radius: CGFloat(clampedRadius), style: cutoutStyle)
         let cornerSize = CornerGeometry.cornerSize(radius: CGFloat(clampedRadius), style: cutoutStyle)

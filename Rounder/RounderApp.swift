@@ -163,6 +163,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var overlayScreenFrames: [CGDirectDisplayID: NSRect] = [:]
     var overlayExcludesMenuBar = false
     let desktopTopCorners = DesktopTopCorners()
+    let fullscreenSpaceCorners = FullscreenSpaceCorners()
     let fullscreenMenuCorners = FullscreenMenuCorners()
     let fullscreenMenuTracking = FullscreenMenuTracking()
     var desktopTopCornerWindows: [CornerOverlayWindow] { desktopTopCorners.windows }
@@ -478,6 +479,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         }
 
+        let fullscreenCornerConfiguration: FullscreenSpaceCorners.Configuration? = configuration.pinToDesktop || configuration.pinToScreen
+            ? .init(radius: CGFloat(configuration.radius), style: configuration.cutoutStyle, color: configuration.color,
+                    gaming: configuration.superGamingMode, speed: configuration.gamingSpeed,
+                    corners: Set([(ScreenCorner.topLeft, configuration.topLeftEnabled),
+                                  (.topRight, configuration.topRightEnabled),
+                                  (.bottomLeft, configuration.bottomLeftEnabled),
+                                  (.bottomRight, configuration.bottomRightEnabled)].filter { $0.1 }.map { $0.0 }),
+                    displayIDs: Set(configuration.selectedDisplayIDs), excludeMenuBar: configuration.excludeMenuBar) : nil
+        fullscreenSpaceCorners.configure(fullscreenCornerConfiguration, screens: screens)
+
         let desktopCornerConfiguration: DesktopTopCorners.Configuration? = (configuration.pinToDesktop || configuration.pinToScreen) && configuration.excludeMenuBar
             ? .init(radius: CGFloat(configuration.radius), style: configuration.cutoutStyle, color: configuration.color,
                     gaming: configuration.superGamingMode, speed: configuration.gamingSpeed,
@@ -486,15 +497,20 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         desktopTopCorners.configure(configuration.pinToDesktop ? desktopCornerConfiguration : nil, screens: screens, fullscreen: fullScreenDisplays)
         fullscreenMenuCorners.configure(desktopCornerConfiguration, fullscreen: fullScreenDisplays)
         fullscreenMenuTracking.shouldSample = { [weak self] in
-            self?.fullscreenMenuCorners.shouldSampleMenu(at: NSEvent.mouseLocation) ?? false
+            guard let self else { return false }
+            return self.fullscreenSpaceCorners.hasVisibleMenuCorners ||
+                self.fullscreenMenuCorners.shouldSampleMenu(at: NSEvent.mouseLocation)
         }
         fullscreenMenuTracking.onSnapshot = { [weak self] snapshot in
-            self?.fullscreenMenuCorners.observe(snapshot)
+            self?.fullscreenMenuCorners.observe(snapshot, spaceOwnedDisplays: self?.fullscreenSpaceCorners.displaysWithMenuCorners ?? [])
+            self?.fullscreenSpaceCorners.observeMenus(snapshot, screens: NSScreen.screens, pointer: NSEvent.mouseLocation)
         }
         refreshOverlayScreenGeometry()
 
-        if (configuration.excludeMenuBar && !overlayWindows.isEmpty) || !menuBarBackgroundWindows.isEmpty {
-            missionControlMonitor.start { [weak self] displays in
+        if !overlayWindows.isEmpty || !glowWindows.isEmpty || !menuBarBackgroundWindows.isEmpty {
+            missionControlMonitor.start(onTick: { [weak self] in
+                self?.fullscreenSpaceCorners.refresh(screens: NSScreen.screens)
+            }) { [weak self] displays in
                 guard let self else { return }
                 self.refreshOverlayScreenGeometry(animated: true)
                 self.applyMissionControlVisibility(displays)
@@ -520,9 +536,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func refreshMenuBarBackgroundSpaces(fullScreenDisplays: Set<CGDirectDisplayID>) {
+        fullscreenSpaceCorners.refresh(screens: NSScreen.screens, verifyMembership: true)
         desktopTopCorners.refresh(screens: NSScreen.screens, fullscreen: fullScreenDisplays)
         fullscreenMenuCorners.setFullscreenDisplays(fullScreenDisplays)
         fullscreenMenuTracking.setEnabled(fullscreenMenuCorners.requiresTracking)
+        fullscreenMenuTracking.requestSample()
         menuBarBackgroundWindows = MenuBarBackgroundSpaces.reconcile(menuBarBackgroundWindows,
             screens: NSScreen.screens, fullScreenDisplays: fullScreenDisplays)
     }
@@ -543,6 +561,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func closeOverlayWindows() {
+        fullscreenSpaceCorners.close()
         fullscreenMenuTracking.setEnabled(false)
         fullscreenMenuCorners.close()
         desktopTopCorners.close()
